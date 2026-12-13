@@ -38,17 +38,19 @@ export async function updateCurrentProfile(input: { nom: string; prenom: string;
   const nom = input.nom.trim();
   const prenom = input.prenom.trim();
   if (!nom || !prenom) throw new Error('Le nom et le prénom sont obligatoires.');
-  const { error } = await client.from('profiles').update({ nom, prenom }).eq('id', user.id);
-  if (error) throw new Error('Impossible d’enregistrer votre nom et prénom.');
-  const { data: roleRow } = await client.from('user_roles').select('role').eq('user_id', user.id).single();
-  if (roleRow?.role === 'patient') {
-    const { error: patientError } = await client.from('patients').update({
-      date_naissance: input.date_naissance || null,
-      sexe: input.sexe || null,
-      groupe_sanguin: input.groupe_sanguin || null,
-      antecedents: input.antecedents || '',
-    }).eq('id', user.id);
-    if (patientError) throw new Error('Votre identité est enregistrée, mais les informations patient n’ont pas pu être mises à jour.');
+  const { error } = await client.rpc('update_current_profile', {
+    p_nom: nom,
+    p_prenom: prenom,
+    p_date_naissance: input.date_naissance || null,
+    p_sexe: input.sexe || null,
+    p_groupe_sanguin: input.groupe_sanguin || null,
+    p_antecedents: input.antecedents ?? null,
+  });
+  if (error) {
+    if (error.code === '42883' || error.code === 'PGRST202') {
+      throw new Error('La mise à jour du profil n’est pas encore activée sur le serveur. Réessayez après la mise à jour de la base.');
+    }
+    throw new Error('Impossible d’enregistrer votre profil. Vérifiez les informations puis réessayez.');
   }
 }
 

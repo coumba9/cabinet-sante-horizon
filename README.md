@@ -14,7 +14,7 @@ Sans paramètres Supabase, l’application propose le mode démonstration intera
 ## Activer Supabase
 
 1. Créer un projet Supabase.
-2. Exécuter dans l’ordre toutes les migrations `supabase/migrations/202611090001_schema.sql` à `supabase/migrations/202611120001_sms_delivery_and_phone_verification.sql`, y compris les migrations intermédiaires `202611110001` à `202611110003`.
+2. Exécuter dans l’ordre toutes les migrations du dossier `supabase/migrations` (ordre des noms de fichiers), y compris `202611250001_update_current_profile.sql` pour autoriser la mise à jour sécurisée du profil.
 3. Copier `.env.example` vers `.env.local`, puis définir `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`.
 4. Lier le projet avec `supabase link --project-ref <project-ref>`.
 5. Déployer les fonctions :
