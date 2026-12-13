@@ -43,7 +43,7 @@ export async function requestAppointmentByName(specialtyName: string, date: stri
 
 export async function signInWithIdentifier(identifier: string, password: string) {
   if (!supabase) throw new Error('Le service d’identification n’est pas configuré.');
-  const { data, error } = await supabase.functions.invoke('identifier-login', { body: { identifier: identifier.trim(), password } });
+  const { data, error } = await supabase.functions.invoke('identifier-login', { body: { identifier: identifier.trim().toLowerCase(), password } });
   if (error || data?.error) throw new Error(data?.message || 'Identifiant ou mot de passe incorrect.');
   const { data: session, error: sessionError } = await supabase.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token });
   if (sessionError || !session.user) throw new Error('La connexion n’a pas pu être finalisée.');
