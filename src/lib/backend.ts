@@ -4,7 +4,7 @@ import { supabase } from './supabase';
 const stableSpecId = (name: string) => name === 'Médecine générale' ? 1 : name === 'Cardiologie' ? 2 : name === 'Pédiatrie' ? 3 : 100 + name.toLowerCase().split('').reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 100000, 0);
 const requireClient = () => { if (!supabase) throw new Error('Supabase n’est pas configuré.'); return supabase; };
 export type SpecialtyRecord = { id: number; databaseId: string; name: string; displayName?: string; description: string; color: string; icon: string };
-export type ProfileRecord = { id: string; nom: string; prenom: string; telephone: string; telephone_verified_at?: string | null; sms_consent_at?: string | null; status: 'actif'|'bloqué'; role: 'patient'|'medecin'|'administrateur'; specialtyId?: number };
+export type ProfileRecord = { id: string; nom: string; prenom: string; telephone: string; identifiant: string; telephone_verified_at?: string | null; sms_consent_at?: string | null; status: 'actif'|'bloqué'; role: 'patient'|'medecin'|'administrateur'; specialtyId?: number; specialtyName?: string; numero_licence?: string; niveau_acces?: string; date_naissance?: string | null; sexe?: string | null; groupe_sanguin?: string | null; antecedents?: string };
 export type AppointmentRecord = { id: string; patientId: string; patient: string; phone: string; blood: string; history: string; specialty: number; date: string; time: string; status: 'demandé'|'confirmé'|'reprogrammé'|'annulé'|'terminé'; smsRemindersEnabled: boolean };
 export type AvailabilityRecord = { id: string; start: string; end: string; duration: number; status: 'actif'|'bloqué'|'libéré'; reason?: string | null };
 export type ImpedimentAlert = { id:string; date:string; time:string; specialtyId:string; specialty:string; appointments:number; capacity:number; excess:number; status:'à traiter'|'traitée'; createdAt:string };
@@ -18,15 +18,38 @@ export async function loadCurrentProfile(): Promise<ProfileRecord> {
   const client = requireClient();
   const { data: { user } } = await client.auth.getUser();
   if (!user) throw new Error('Session expirée. Identifiez-vous de nouveau.');
-  const [{ data: profile, error }, { data: roleRow, error: roleError }, { data: doctor }] = await Promise.all([
-    client.from('profiles').select('id,nom,prenom,telephone,telephone_verified_at,sms_consent_at,status').eq('id', user.id).single(),
+  const [{ data: profile, error }, { data: roleRow, error: roleError }, { data: doctor }, { data: patient }, { data: administrator }] = await Promise.all([
+    client.from('profiles').select('id,nom,prenom,telephone,identifiant,telephone_verified_at,sms_consent_at,status').eq('id', user.id).single(),
     client.from('user_roles').select('role').eq('user_id', user.id).single(),
-    client.from('doctors').select('specialite_id').eq('id', user.id).maybeSingle(),
+    client.from('doctors').select('specialite_id,numero_licence').eq('id', user.id).maybeSingle(),
+    client.from('patients').select('date_naissance,sexe,groupe_sanguin,antecedents').eq('id', user.id).maybeSingle(),
+    client.from('administrators').select('niveau_acces').eq('id', user.id).maybeSingle(),
   ]);
   if (error || roleError || !profile || !roleRow) throw new Error('Impossible de charger votre profil. Vérifiez la configuration de vos tables.');
   const { data: specs } = await client.from('specialties').select('id,nom');
   const match = specs?.find(s => s.id === doctor?.specialite_id);
-  return { ...profile, role: roleRow.role, specialtyId: match ? stableSpecId(match.nom) : undefined };
+  return { ...profile, ...patient, ...doctor, ...administrator, role: roleRow.role, specialtyId: match ? stableSpecId(match.nom) : undefined, specialtyName: match?.nom };
+}
+
+export async function updateCurrentProfile(input: { nom: string; prenom: string; date_naissance?: string | null; sexe?: string | null; groupe_sanguin?: string | null; antecedents?: string }) {
+  const client = requireClient();
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) throw new Error('Session expirée. Identifiez-vous de nouveau.');
+  const nom = input.nom.trim();
+  const prenom = input.prenom.trim();
+  if (!nom || !prenom) throw new Error('Le nom et le prénom sont obligatoires.');
+  const { error } = await client.from('profiles').update({ nom, prenom }).eq('id', user.id);
+  if (error) throw new Error('Impossible d’enregistrer votre nom et prénom.');
+  const { data: roleRow } = await client.from('user_roles').select('role').eq('user_id', user.id).single();
+  if (roleRow?.role === 'patient') {
+    const { error: patientError } = await client.from('patients').update({
+      date_naissance: input.date_naissance || null,
+      sexe: input.sexe || null,
+      groupe_sanguin: input.groupe_sanguin || null,
+      antecedents: input.antecedents || '',
+    }).eq('id', user.id);
+    if (patientError) throw new Error('Votre identité est enregistrée, mais les informations patient n’ont pas pu être mises à jour.');
+  }
 }
 
 export async function loadSpecialties(): Promise<SpecialtyRecord[]> {
