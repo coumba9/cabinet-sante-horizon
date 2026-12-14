@@ -28,3 +28,4 @@
 .availability-actions-menu{position:relative}.availability-menu{position:absolute;z-index:4;right:0;top:calc(100% + 4px);min-width:132px;padding:5px;background:#fff;border:1px solid #e3ebe7;border-radius:9px;box-shadow:0 8px 24px #213c321c;display:grid;gap:2px}.availability-menu button{border:0;background:transparent;text-align:left;border-radius:6px;padding:8px 10px;color:#405b52;font-size:11px}.availability-menu button:hover{background:#eef6f2}.availability-impediment-button{justify-self:end}
 
 .availability-page-actions{display:flex;gap:9px;flex-wrap:wrap}.availability-page-actions .btn{width:auto;margin:0}.availability-impediment-button{display:none}
+.availability-card{position:relative}.availability-card.menu-open{z-index:40}.availability-actions-menu{z-index:41}.availability-menu{z-index:42;left:0;right:auto}
