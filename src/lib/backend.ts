@@ -216,14 +216,14 @@ export async function doctorAvailabilityImpact(id:string) {
   return Number(data||0);
 }
 
-export async function updateAvailability(id: string, status: 'actif'|'bloqué'|'libéré',reason='') {
-  const { error } = await requireClient().rpc('doctor_change_availability', { p_availability_id: id, p_status: status, p_delete: false,p_reason:reason });
-  if (error) throw new Error(error.message.includes('impediment_reason_required') ? 'Indiquez le motif de l’empêchement (au moins 3 caractères).' : error.message.includes('unauthorized') ? 'Action réservée au médecin concerné.' : 'Impossible de modifier cette disponibilité.');
+export async function setAvailabilityOpen(id:string,open:boolean) {
+  const {error}=await requireClient().rpc('doctor_toggle_availability',{p_availability_id:id,p_active:open});
+  if(error)throw new Error(error.message.includes('availability_has_appointments')?'Action impossible : des rendez-vous sont déjà pris sur cette plage. Déclarez un empêchement pour prévenir l’administrateur.':error.message.includes('unauthorized')?'Action réservée au médecin concerné.':'Impossible de modifier cette disponibilité. Actualisez la page puis réessayez.');
 }
 
-export async function deleteAvailability(id: string,reason='') {
-  const { error } = await requireClient().rpc('doctor_change_availability', { p_availability_id: id, p_status: null, p_delete: true,p_reason:reason });
-  if (error) throw new Error(error.message.includes('impediment_reason_required') ? 'Indiquez le motif du retrait (au moins 3 caractères).' : error.message.includes('unauthorized') ? 'Action réservée au médecin concerné.' : error.message.includes('availability_has_appointments') ? 'Retrait impossible : un rendez-vous est déjà réservé sur cette plage. Bloquez la disponibilité avec un motif pour déclencher le recalcul.' : 'Impossible de retirer cette disponibilité. Actualisez la page puis réessayez.');
+export async function declareAvailabilityImpediment(id:string,action:'bloquer'|'supprimer',reason:string) {
+  const {error}=await requireClient().rpc('doctor_declare_availability_impediment',{p_availability_id:id,p_retire:action==='supprimer',p_reason:reason});
+  if(error)throw new Error(error.message.includes('impediment_reason_required')?'Indiquez le motif de l’empêchement (au moins 3 caractères).':error.message.includes('unauthorized')?'Action réservée au médecin concerné.':'Impossible d’enregistrer l’empêchement. Actualisez la page puis réessayez.');
 }
 
 export async function loadImpedimentAlerts():Promise<ImpedimentAlert[]> {
