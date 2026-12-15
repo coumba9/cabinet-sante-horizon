@@ -79,7 +79,7 @@ Deno.serve(async req => {
         method: 'POST',
         headers: { 'x-api-key': apiKey, 'content-type': 'application/json', 'idempotency-key': `phone-verification-${challengeId}` },
         body: JSON.stringify({
-          sender: Deno.env.get('DEXNOTIFY_SMS_SENDER') ?? 'DSMS',
+          sender: Deno.env.get('DEXNOTIFY_SMS_SENDER') ?? 'DEXCONNECT',
           to: phone,
           type: 'single',
           content: `Cabinet Ya Salam: votre code de verification est ${code}. Il expire dans 10 minutes.`,

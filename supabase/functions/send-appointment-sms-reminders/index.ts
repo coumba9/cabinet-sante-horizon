@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
   const cronSecret = Deno.env.get('SMS_CRON_SECRET');
   if (!supabaseKey || !cronSecret || req.headers.get('apikey') !== cronSecret) return reply({ error: 'unauthorized' }, 401);
   const apiKey = Deno.env.get('DEXNOTIFY_API_KEY');
-  const sender = Deno.env.get('DEXNOTIFY_SMS_SENDER') ?? 'DSMS';
+  const sender = Deno.env.get('DEXNOTIFY_SMS_SENDER') ?? 'DEXCONNECT';
   if (!apiKey) return reply({ error: 'sms_provider_not_configured' }, 503);
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, supabaseKey, { auth: { autoRefreshToken: false, persistSession: false } });
