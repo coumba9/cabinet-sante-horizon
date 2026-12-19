@@ -29,3 +29,25 @@
 
 .availability-page-actions{display:flex;gap:9px;flex-wrap:wrap}.availability-page-actions .btn{width:auto;margin:0}.availability-impediment-button{display:none}
 .availability-card{position:relative}.availability-card.menu-open{z-index:40}.availability-actions-menu{z-index:41}.availability-menu{z-index:42;left:0;right:auto}
+
+.availability-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0;flex-wrap:wrap}
+.availability-tabs{display:flex;gap:4px;background:#eaf0ed;padding:4px;border-radius:9px}
+.availability-tabs button,.availability-menu summary{border:0;background:transparent;color:#52675e;cursor:pointer;border-radius:7px;padding:8px 13px;font-weight:700}
+.availability-tabs button.selected{background:white;color:#197b69;box-shadow:0 1px 4px #234f4318}
+.availability-card.availability-new{position:relative;display:block;padding:0;overflow:visible}
+.availability-summary{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:9px;width:100%;border:0;background:transparent;color:#52675e;padding:18px 48px 18px 18px;border-radius:10px;font-size:13px}
+.availability-summary:hover{background:#f5faf7}
+.availability-card-date{font:700 17px Manrope,sans-serif;color:#29463e;text-transform:capitalize}
+.availability-card-time{display:flex;align-items:center;gap:7px;font-weight:700}
+.availability-link{color:#197b69;font-weight:700}
+.availability-menu{position:absolute;right:10px;top:10px;z-index:2}
+.availability-menu summary{list-style:none;font-size:20px;padding:2px 9px}
+.availability-menu summary::-webkit-details-marker{display:none}
+.availability-menu[open]{z-index:4}
+.availability-menu>div{position:absolute;right:0;top:100%;min-width:190px;background:white;border:1px solid #dbe5e1;border-radius:8px;padding:5px;box-shadow:0 6px 20px #243b3826}
+.availability-menu>div button{display:block;width:100%;text-align:left;border:0;background:white;color:#405950;padding:9px;border-radius:5px;font-size:13px}
+.availability-menu>div button:hover{background:#eaf5f1}
+.availability-detail{margin-top:20px;padding:18px}
+.availability-slot{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 0;border-top:1px solid #e8efeb;font-size:13px}
+.availability-slot>button{margin-left:auto}
+.availability-slot details summary{cursor:pointer;color:#197b69}

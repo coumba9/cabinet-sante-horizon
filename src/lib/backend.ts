@@ -12,7 +12,7 @@ export type ImpedimentAppointment = { id:string; patient:string; phone:string; s
 export type AdminPaymentAppointment = { id:string; patient:string; phone:string; startsAt:string; specialty:string; appointmentStatus:string; paymentStatus:string; paymentMethod:string|null; paymentReference:string|null; invoiceNumber:string|null; amount:number|null };
 export type PatientInvoiceRecord = { paymentId:string; appointmentId:string; invoiceNumber:string; paidAt:string; patientName:string; patientPhone:string; appointmentAt:string; specialty:string; paymentMethod:string; paymentReference:string|null; amount:number };
 export type PatientNotificationRecord = { id:string; appointmentId:string|null; title:string; message:string; createdAt:string; read:boolean };
-export type MessageRecord = { id: string; senderId: string; recipientId: string; content: string; date: string; mine: boolean; sender: string; recipient: string };
+export type MessageRecord = { id: string; senderId: string; recipientId: string; content: string; date: string; mine: boolean; sender: string; recipient: string; peerId?: string; peerName?: string; peerRole?: string };
 
 export async function loadCurrentProfile(): Promise<ProfileRecord> {
   const client = requireClient();
@@ -206,8 +206,8 @@ export async function loadAvailabilities(): Promise<AvailabilityRecord[]> {
 export async function saveAvailability(input: { start: string; end: string; duration: number }) {
   const { data: { user } } = await requireClient().auth.getUser();
   if (!user) throw new Error('Session expirée.');
-  const { error } = await requireClient().from('availabilities').insert({ medecin_id: user.id, date_debut: new Date(input.start).toISOString(), date_fin: new Date(input.end).toISOString(), duree_creneau_min: input.duration, status: 'actif' });
-  if (error) throw new Error('Impossible d’enregistrer cette disponibilité. Vérifiez les horaires.');
+  const { error } = await requireClient().rpc('doctor_create_availability',{p_start:input.start,p_end:input.end,p_duration:input.duration});
+  if (error) throw new Error(error.message.includes('overlapping_range')?'Cette plage chevauche une disponibilité existante.':'Impossible d’enregistrer cette disponibilité. Vérifiez les horaires.');
 }
 
 export async function doctorAvailabilityImpact(id:string) {
@@ -268,14 +268,21 @@ export async function markPatientNotificationsRead(ids:string[]) {
 
 export async function loadMessages(): Promise<MessageRecord[]> {
   const client = requireClient();
-  const { data: { user } } = await client.auth.getUser();
-  if (!user) throw new Error('Session expirée.');
-  const { data, error } = await client.from('messages').select('id,expediteur_id,destinataire_id,contenu,date').or(`expediteur_id.eq.${user.id},destinataire_id.eq.${user.id}`).order('date');
-  if (error) throw new Error('Impossible de charger les messages.');
-  const partnerIds = [...new Set((data ?? []).flatMap(m => [m.expediteur_id, m.destinataire_id]).filter(id => id !== user.id))];
-  const { data: profiles } = partnerIds.length ? await client.from('profiles').select('id,prenom,nom').in('id', partnerIds) : { data: [] };
-  const names = new Map((profiles ?? []).map(p => [p.id, `${p.prenom} ${p.nom}`]));
-  return (data ?? []).map(m => ({ id: m.id, senderId: m.expediteur_id, recipientId: m.destinataire_id, content: m.contenu, date: m.date, mine: m.expediteur_id === user.id, sender: names.get(m.expediteur_id) ?? 'Moi', recipient: names.get(m.destinataire_id) ?? 'Cabinet' }));
+  const {data: threads,error:threadError}=await client.rpc('cabinet_messages');
+  if(threadError)throw new Error('Impossible de charger les échanges avec le cabinet. Vérifiez la migration Supabase.');
+  return (threads??[]).map((m:any)=>({id:m.id,senderId:m.sender_id,recipientId:m.recipient_id,content:m.content,date:m.sent_at,mine:m.mine,
+    sender:m.mine?'Moi':m.peer_name,recipient:m.mine?m.peer_name:'Moi',peerId:m.peer_id,peerName:m.peer_name,peerRole:m.peer_role}));
+
+}
+
+export async function sendCabinetMessage(content:string,peerId?:string) {
+  const {error}=await requireClient().rpc('send_cabinet_message',{p_content:content,p_peer_id:peerId??null});
+  if(error)throw new Error(error.message.includes('invalid_recipient')?'Aucun destinataire actif disponible.':'Impossible d’envoyer le message au cabinet.');
+}
+export async function loadCabinetContacts():Promise<Array<{id:string;name:string;role:string}>> {
+  const {data,error}=await requireClient().rpc('cabinet_message_contacts');
+  if(error)throw new Error('Impossible de charger les contacts du cabinet.');
+  return (data??[]).map((r:any)=>({id:r.id,name:r.name,role:r.role}));
 }
 
 export async function sendAppointmentMessage(appointmentId: string, content: string) {
@@ -328,4 +335,23 @@ export async function updateAppointmentChangeWindow(hours: number) {
   if(!Number.isInteger(hours)||hours<0||hours>720)throw new Error('Choisissez un délai entre 0 et 720 heures.');
   const {error}=await requireClient().from('app_settings').update({appointment_change_hours:hours,updated_at:new Date().toISOString()}).eq('id',true);
   if(error)throw new Error('Impossible de modifier le délai de reprogrammation.');
+}
+
+export async function editDoctorAvailability(id:string,start:string,end:string,duration:number) {
+  const {error}=await requireClient().rpc('doctor_edit_availability',{p_id:id,p_start:start,p_end:end,p_duration:duration});
+  if(error) throw new Error(error.message.includes('availability_has_appointments')?'Cette plage contient des rendez-vous. Déclarez un empêchement si nécessaire.':error.message.includes('overlapping_range')?'Cette plage chevauche une disponibilité existante.':'Impossible de modifier cette plage. Vérifiez les dates et horaires.');
+}
+export async function setDoctorAvailabilityOpen(id:string,open:boolean) {
+  const {error}=await requireClient().rpc('doctor_set_availability_open',{p_id:id,p_open:open});
+  if(error) throw new Error(error.message.includes('availability_has_appointments')?'Des rendez-vous existent : déclarez un empêchement.':'Impossible de modifier cette disponibilité.');
+}
+export async function setDoctorSlotOpen(id:string,start:string,open:boolean) {
+  const {error}=await requireClient().rpc('doctor_set_slot_open',{p_id:id,p_start:start,p_open:open});
+  if(error) throw new Error(error.message.includes('availability_has_appointments')?'Des rendez-vous existent : déclarez un empêchement.':'Impossible de modifier ce créneau. Actualisez la page.');
+}
+
+
+export async function deleteAvailability(id:string) {
+const {error}=await requireClient().rpc('doctor_remove_empty_availability',{p_id:id});
+if(error)throw new Error(error.message.includes('availability_has_appointments')?'Des rendez-vous existent : déclarez un empêchement.':'Impossible de retirer cette plage.');
 }
